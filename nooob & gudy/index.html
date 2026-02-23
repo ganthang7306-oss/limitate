@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Noob & Gubby</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh; /* 뷰포트 전체 높이 사용 */
+            display: flex; /* Flexbox 레이아웃 적용 */
+            justify-content: center; /* 수직 중앙 정렬 */
+            align-items: center; /* 수평 중앙 정렬 */
+            background-color: #f0f0f0;
+        }
+        .open-image {
+            cursor: pointer; /* 클릭 가능한 커서 모양 */
+            max-width: 300px; /* open 이미지 크기 조절 */
+        }
+
+        /* 두 캐릭터를 감싸는 컨테이너 */
+        .characters-wrapper {
+            display: none;
+            flex-direction: row; /* 가로로 배치 */
+            justify-content: center; /* 가로 방향 중앙 정렬 */
+            align-items: center; /* 세로 방향 중앙 정렬 */
+            width: 90%; /* 화면 너비에 맞게 조정 */
+            max-width: 800px; /* 최대 너비 제한 */
+            height: auto; /* 높이를 자동으로 설정 */
+            margin: 20px; /* 여백 추가 */
+        }
+
+        /* 각 캐릭터를 조립하는 컨테이너 */
+        .character-assembly {
+            position: relative;
+            width: 45%; /* 캐릭터 크기를 유동적으로 설정 */
+            height: auto;
+            top: 0;
+            left: 0;
+            width: 100%; /* 부모(.characters-wrapper)의 전체 크기 사용 */
+            height: 100%;
+        }
+
+        /* 각 파츠 이미지에 대한 스타일 */
+        .character-part {
+            position: absolute; /* 모든 파츠를 겹치도록 설정 */
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* 이미지 비율을 유지하며 컨테이너에 맞춤 */
+        }
+
+        /* Noob 캐릭터의 팔 회전축 설정 */
+        /* 캐릭터 위치에 맞춰 왼쪽/오른쪽 팔의 회전축(어깨)을 각각 설정합니다. */
+        #noob-left-arm {
+            transform-origin: 22% 38%; /* 왼쪽 어깨 위치 (어색하면 값을 조금씩 조절해보세요) */
+        }
+        #noob-right-arm {
+            transform-origin: 38% 38%; /* 오른쪽 어깨 위치 */
+        }
+
+        /* 머리 쓰다듬기 인식용 투명 원 */
+        .petting-area {
+            position: absolute;
+            border-radius: 50%; /* 원형 */
+            cursor: pointer;
+            z-index: 10; /* 이미지보다 위에 오도록 설정하여 클릭 인식 */
+            background-color: rgba(255, 0, 0, 0.3); /* 위치 확인용 반투명 색상 */
+            /* 위치 확인이 필요할 땐 아래 줄의 주석을 해제하고 색상을 확인해보세요 */
+            /* background-color: rgba(255, 0, 0, 0.3); */
+        }
+
+        /* 위치 조정을 마친 터치 영역들을 투명하게 만듭니다. */
+        #noob-pet-area,
+        #gubby-pet-area {
+            background-color: transparent;
+        }
+
+        .reset-anim-img {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            z-index: 30;
+        }
+
+        .shaking {
+            animation: shake 0.2s linear infinite;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0) ; }
+            25% { transform: translate(-2px, 0) ; }
+            50% { transform: translate(0, 0) ; }
+            75% { transform: translate(2px, 0) ; }
+        }
+
+       /*쓰러지는 에니메이션*/
+        @keyframes fall {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-2px, 0); }
+            50% { transform: translate(0, 0); }
+            75% { transform: translate(2px, 0); }
+            from {
+                transform: rotate(0deg);
+            }
+            to {
+                transform: rotate(-90deg);
+            }
+        }
+
+        .zzz-effect {
+            display: none;
+        }
+
+        .falling {
+            position: absolute;
+            z-index: 15;
+            animation: fall 0.4s ease-in forwards;
+        }
+
+        .zzz-effect span {
+            position: absolute;
+            font-size: 24px;
+            font-weight: bold;
+            color: #555;
+            opacity: 0;
+            animation: zzz-animate 3s ease-out infinite;
+        }
+
+        .zzz-effect span:nth-child(2) {
+            animation-delay: 0.7s;
+        }
+        .zzz-effect span:nth-child(3) {
+            animation-delay: 1.4s;
+        }
+
+        #reset-btn {
+            display: none; /* 처음에는 숨김 */
+            position: absolute;
+            top: calc(50% - 220px); /* 캐릭터 영역 상단에 가깝게 위치 */
+            left: calc(50% + 180px); /* 캐릭터 영역 오른쪽에 가깝게 위치 */
+            width: 60px; /* 버튼 크기 조절 */
+            cursor: pointer;
+            z-index: 20; /* 다른 요소들 위에 오도록 설정 */
+        }
+
+        @keyframes zzz-animate {
+            0% {
+                opacity: 0;
+                transform: translate(0, 0) scale(0.8);
+            }
+            20% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+                transform: translate(20px, -40px) scale(1.5);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(25px, -50px) scale(1.6);
+            }
+        }
+    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+
+
+
+</head>
+<body>
+    <!-- 처음 보이는 open.png 이미지 -->
+    <img src="open.png" alt="Open" class="open-image" id="open-btn">
+
+    <!-- 클릭 후 나타날 캐릭터들 -->
+    <div class="characters-wrapper" id="characters-wrapper">
+        <!-- Noob 캐릭터 조립 -->
+        <div id="noob-assembly" class="character-assembly">
+            <!-- noob 폴더 안의 파츠 이미지들입니다. -->
+            <img id="noob-left-arm" src="noob/left arm.png" class="character-part noob-arm" alt="Noob Left Arm">
+            <img id="noob-body" src="noob/body.png" class="character-part" alt="Noob Body">
+            <img id="noob-right-arm" src="noob/right arm.png" class="character-part noob-arm" alt="Noob Right Arm">
+            <img id="noob-head-img" src="noob/open eyes head.png" class="character-part" alt="Noob Head">
+            <!-- Noob 머리 터치 영역 (위치와 크기는 필요에 따라 style에서 조절하세요) -->
+            <div id="noob-zzz" class="zzz-effect" style="top: 60px; left: 180px;"><span>Z</span><span>z</span><span>z</span></div>
+            <div id="noob-pet-area" class="petting-area" style="width: 80px; height: 80px; top: 95px; left: 80px;"></div>
+            <!-- 리셋 애니메이션용 이미지 (Noob 내부로 이동) -->
+            <img src="fallnoob.png" id="fall-noob-img" class="reset-anim-img">
+        </div>
+
+        <!-- Gubby 캐릭터 조립 -->
+        <div id="gubby-assembly" class="character-assembly">
+            <!-- HTML에서는 아래에 있는 태그가 화면에서 더 위에 보입니다. -->
+            <img id="gubby-legs" src="gubby/legs.png" class="character-part" alt="Gubby Legs">
+            <img id="gubby-left-ear" src="gubby/left ear.png" class="character-part" alt="Gubby Left Ear">
+            <img id="gubby-body" src="gubby/body.png" class="character-part" alt="Gubby Body">
+            <img id="gubby-head-img" src="gubby/open eyes.png" class="character-part" alt="Gubby Head">
+            <img id="gubby-right-ear" src="gubby/right ear.png" class="character-part" alt="Gubby Right Ear">
+            <!-- Gubby 머리 터치 영역 (위치와 크기는 필요에 따라 style에서 조절하세요) -->
+            <div id="gubby-zzz" class="zzz-effect" style="top: 140px; left: 280px;"><span>Z</span><span>z</span><span>z</span></div>
+            <div id="gubby-pet-area" class="petting-area" style="width: 98px; height: 98px; top: 174px; left: 219px;"></div>
+            <!-- 리셋 애니메이션용 이미지 (Gubby 내부로 이동) -->
+            <img src="set gubby.png" id="set-gubby-img" class="reset-anim-img">
+            <img src="go gubby.png" id="go-gubby-img" class="reset-anim-img">
+        </div>
+    </div>
+
+    <!-- 리셋 버튼 -->
+    <img src="speed.png" alt="Reset" id="reset-btn">
+
+    <script>
+        const openButton = document.getElementById('open-btn');
+        const charactersWrapper = document.getElementById('characters-wrapper');
+        const resetBtn = document.getElementById('reset-btn');
+
+        // 리셋용 요소들
+        const noobAssembly = document.getElementById('noob-assembly');
+        const gubbyAssembly = document.getElementById('gubby-assembly');
+        const setGubbyImg = document.getElementById('set-gubby-img');
+        const goGubbyImg = document.getElementById('go-gubby-img');
+        const fallNoobImg = document.getElementById('fall-noob-img');
+
+        // open 이미지를 클릭했을 때
+        openButton.addEventListener('click', () => {
+            openButton.style.display = 'none'; // open 이미지 숨기기
+            charactersWrapper.style.display = 'block'; // 캐릭터 컨테이너 보여주기
+            resetBtn.style.display = 'block'; // 리셋 버튼 보여주기
+
+            // 캐릭터 등장 후, 모든 상호작용에 대해 타이머를 리셋하도록 설정
+            window.addEventListener('mousedown', resetIdleTimer);
+            window.addEventListener('touchstart', resetIdleTimer);
+
+            resetIdleTimer(); // 캐릭터 등장 후 잠들기 타이머 시작
+
+            // 숨쉬기 등 지속적인 애니메이션 루프 시작
+            updateNoobAnimation();
+            updateGubbyAnimation();
+        });
+
+        // --- 리셋 기능 ---
+        resetBtn.addEventListener('click', startResetSequence);
+
+        function startResetSequence() {
+            // 1. 모든 상호작용 중지
+            stopPettingNoob();
+            stopPettingGubby();
+            clearTimeout(idleTimer);
+            window.removeEventListener('mousedown', resetIdleTimer);
+            window.removeEventListener('touchstart', resetIdleTimer);
+
+            // 2. speed.png가 Gubby에게 날아가는 애니메이션 시작
+            flySpeedToGubby();
+        }
+
+        function flySpeedToGubby() {
+            const startRect = resetBtn.getBoundingClientRect();
+            const gubbyRect = gubbyPetArea.getBoundingClientRect(); // Gubby 머리 영역을 목표로 함
+
+            // 목표 위치는 Gubby 터치 영역의 중심
+            const targetX = gubbyRect.left + gubbyRect.width / 2 - startRect.width / 2;
+            const targetY = gubbyRect.top + gubbyRect.height / 2 - startRect.height / 2;
+
+            // 버튼의 위치를 fixed로 바꿔서 자유롭게 움직이게 함
+            resetBtn.style.position = 'fixed';
+            resetBtn.style.top = startRect.top + 'px';
+            resetBtn.style.left = startRect.left + 'px';
+            resetBtn.style.margin = 0;
+
+            const duration = 600; // 0.6초로 단축
+            const arcHeight = 150; // 포물선 높이
+            const startTime = performance.now();
+
+            function animateFly(currentTime) {
+                const elapsedTime = currentTime - startTime;
+                let progress = elapsedTime / duration;
+                if (progress > 1) progress = 1;
+
+                const currentX = startRect.left + (targetX - startRect.left) * progress;
+                const arc = arcHeight * Math.sin(progress * Math.PI);
+                const currentY = startRect.top + (targetY - startRect.top) * progress - arc;
+                const rotation = progress * 720; // 2바퀴 회전
+
+                resetBtn.style.transform = `rotate(${rotation}deg)`;
+                resetBtn.style.left = currentX + 'px';
+                resetBtn.style.top = currentY + 'px';
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateFly);
+                } else {
+                    // 애니메이션 종료 후 Gubby 교체
+                    resetBtn.style.display = 'none';
+                    
+                    // Gubby의 기존 파츠들만 숨김 (set gubby 이미지는 보이게)
+                    Array.from(gubbyAssembly.children).forEach(child => {
+                        if (!child.classList.contains('reset-anim-img')) {
+                            child.style.display = 'none';
+                        }
+                    });
+
+                    setGubbyImg.style.display = 'block';
+
+                    // 1. 부들부들 떨기
+                    setGubbyImg.classList.add('shaking');
+
+                    // 0.8초 동안 떤 후 돌진
+                    setTimeout(() => {
+                        setGubbyImg.classList.remove('shaking');
+                        setGubbyImg.style.display = 'none';
+                        
+                        // 2. Noob에게 돌진
+                        dashGubbyToNoob();
+                    }, 800);
+                }
+            }
+
+            requestAnimationFrame(animateFly);
+        }
+
+        function dashGubbyToNoob() {
+            goGubbyImg.style.display = 'block';
+
+            // Gubby와 Noob 사이의 거리 계산
+            const gubbyRect = gubbyAssembly.getBoundingClientRect();
+            const noobRect = noobAssembly.getBoundingClientRect();
+            
+            // 이동할 거리 (Noob 중심 - Gubby 중심)
+            const distanceX = (noobRect.left + noobRect.width / 2) - (gubbyRect.left + gubbyRect.width / 2) - 30;
+            const distanceY = (noobRect.top + noobRect.height / 2) - (gubbyRect.top + gubbyRect.height / 2);
+
+            const duration = 300; // 0.3초로 단축
+            const startTime = performance.now();
+
+            function animateDash(currentTime) {
+                const elapsedTime = currentTime - startTime;
+                let progress = Math.min(elapsedTime / duration, 1);
+
+                // 낮은 포물선을 그리며 돌진하여 역동성 추가
+                const arc = -30 * Math.sin(progress * Math.PI);
+
+                const currentX = distanceX * progress;
+                const currentY = (distanceY * progress) + arc;
+                goGubbyImg.style.transform = `translate(${currentX}px, ${currentY}px)`;
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateDash);
+                } else {
+                    // 다음 단계: Noob 넘어짐
+                    goGubbyImg.style.display = 'none';
+                    
+                    // Noob의 기존 파츠들 숨김
+                    Array.from(noobAssembly.children).forEach(child => {
+                        if (!child.classList.contains('reset-anim-img')) {
+                            child.style.display = 'none';
+                        }
+                    });
+                    
+                    fallNoobImg.style.display = 'block';
+                    fallNoobImg.classList.add('falling');
+
+
+                    // 0.4초 동안 넘어지는 모습을 보여준 후 리셋
+                    setTimeout(() => {
+                        location.reload();
+                    }, 400);
+                }
+            }
+            requestAnimationFrame(animateDash);
+        }
+
+        // --- 잠들기 기능 ---
+        const noobZzz = document.getElementById('noob-zzz');
+        const gubbyZzz = document.getElementById('gubby-zzz');
+        let idleTimer;
+        let isIdle = false;
+        const IDLE_TIMEOUT = 5000; // 5초 동안 아무것도 안하면 잠듦
+
+        function goToSleep() {
+            // 쓰다듬는 중에는 잠들지 않음
+            if (isPettingNoob || isPettingGubby) {
+                resetIdleTimer();
+                return;
+            }
+            isIdle = true;
+            noobHeadImg.src = noobCloseEyesSrc;
+            gubbyHeadImg.src = gubbyCloseEyesSrc;
+            noobZzz.style.display = 'block';
+            gubbyZzz.style.display = 'block';
+        }
+
+        function wakeUp() {
+            isIdle = false;
+            noobHeadImg.src = noobOpenEyesSrc;
+            gubbyHeadImg.src = gubbyOpenEyesSrc;
+            noobZzz.style.display = 'none';
+            gubbyZzz.style.display = 'none';
+        }
+
+        function resetIdleTimer() {
+            if (isIdle) wakeUp();
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(goToSleep, IDLE_TIMEOUT);
+        }
+
+        // --- Noob 쓰다듬기 기능 ---
+        const noobPetArea = document.getElementById('noob-pet-area');
+        const noobHeadImg = document.getElementById('noob-head-img');
+        const noobLeftArm = document.getElementById('noob-left-arm');
+        const noobRightArm = document.getElementById('noob-right-arm');
+        const noobBody = document.getElementById('noob-body');
+
+        const noobOpenEyesSrc = 'noob/open eyes head.png';
+        const noobCloseEyesSrc = 'noob/chang head/close eyes head.png';
+
+        let isPettingNoob = false;
+        let startX = 0;
+        let startY = 0;
+
+        // 부드러운 움직임을 위한 변수들
+        let targetHeadX = 0;
+        let targetHeadY = 0;
+        let currentHeadX = 0;
+        let currentHeadY = 0;
+        let targetArmRotation = 0;
+        let currentArmRotation = 0;
+        let targetBodyX = 0;
+        let targetBodyY = 0;
+        let currentBodyX = 0;
+        let currentBodyY = 0;
+        let noobAnimationFrameId;
+
+        // 머리가 움직이는 부드러움 정도 (값이 작을수록 느리게 따라옴)
+        const smoothing = 0.1;
+        // 머리가 움직이는 최대 범위 (값이 작을수록 적게 움직임)
+        const maxMove = 5;
+        // 팔이 벌어지는 최대 각도
+        const maxArmAngle = 15;
+
+        // 머리 위치를 부드럽게 업데이트하는 애니메이션 함수
+        function updateNoobAnimation() {
+            // 목표 위치로 현재 위치를 조금씩 이동
+            currentHeadX += (targetHeadX - currentHeadX) * smoothing;
+            currentHeadY += (targetHeadY - currentHeadY) * smoothing;
+            currentArmRotation += (targetArmRotation - currentArmRotation) * smoothing;
+            currentBodyX += (targetBodyX - currentBodyX) * smoothing;
+            currentBodyY += (targetBodyY - currentBodyY) * smoothing;
+
+            // 숨쉬기 시뮬레이션 (항상 숨쉬도록 변경하여 끊김 방지)
+            const breathCycle = Date.now() / 600; // 속도를 조금 더 빠르게
+            const breathAmount = ((Math.sin(breathCycle) + 1) / 2) * 0.02; // 크기 변화를 2%로 감소
+            const breathScale = 1 + breathAmount;
+
+            // 계산된 위치를 transform에 적용
+            noobHeadImg.style.transform = `translate(${currentHeadX}px, ${currentHeadY}px) scale(${breathScale})`;
+            noobLeftArm.style.transform = `rotate(${currentArmRotation}deg) scale(${breathScale})`;
+            noobRightArm.style.transform = `rotate(${-currentArmRotation}deg) scale(${breathScale})`;
+            noobBody.style.transform = `translate(${currentBodyX}px, ${currentBodyY}px) scale(${breathScale})`;
+
+            // 애니메이션 루프를 계속 실행
+            noobAnimationFrameId = requestAnimationFrame(updateNoobAnimation);
+        }
+
+        // 쓰다듬기 시작 (홀드)
+        function startPettingNoob(e) {
+            stopPettingGubby(); // 다른 캐릭터 쓰다듬기 중지
+            e.preventDefault(); // 드래그 시 이미지 선택 등 기본 동작 방지
+            document.body.style.overflow = 'hidden'; // 화면 스크롤 방지
+            isPettingNoob = true;
+            noobHeadImg.src = noobCloseEyesSrc; // 눈 감기
+
+            // 이벤트 종류(마우스/터치)에 따라 시작 좌표 설정
+            startX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+            // 애니메이션 루프 시작
+            cancelAnimationFrame(noobAnimationFrameId); // 혹시 실행 중인 애니메이션이 있다면 취소
+            updateNoobAnimation();
+
+            // 페이지 전체에 대해 움직임과 종료 이벤트를 감지하도록 등록
+            window.addEventListener('mousemove', movePettingNoob);
+            window.addEventListener('touchmove', movePettingNoob, { passive: false });
+            window.addEventListener('mouseup', stopPettingNoob);
+            window.addEventListener('touchend', stopPettingNoob);
+        }
+
+        // 쓰다듬는 중 (움직임)
+        const movePettingNoob = (e) => {
+            if (!isPettingNoob) return;
+            e.preventDefault(); // 터치 시 화면 스크롤 방지
+
+            const currentX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            const currentY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+            // 시작점으로부터의 이동 거리 계산
+            let deltaX = currentX - startX;
+            let deltaY = currentY - startY;
+
+            // 머리가 너무 많이 벗어나지 않도록 최대 이동 범위 제한
+            deltaX = Math.max(-maxMove, Math.min(maxMove, deltaX));
+            deltaY = Math.max(-maxMove, Math.min(maxMove, deltaY));
+
+            // 머리가 이동할 '목표' 위치만 업데이트
+            targetHeadX = deltaX;
+            targetHeadY = deltaY;
+
+            // Y축 움직임에 따라 팔의 목표 회전 각도 설정
+            targetArmRotation = (deltaY / maxMove) * maxArmAngle;
+
+            // Gubby처럼 몸통 움직임 추가
+            const bodyMoveFactor = 0.5;
+            targetBodyX = deltaX * bodyMoveFactor;
+            // 아래로 내려갈 때(deltaY > 0)는 더 많이 움직이도록(0.8배) 설정
+            targetBodyY = deltaY > 0 ? deltaY * 0.8 : deltaY * bodyMoveFactor;
+        };
+
+        // 쓰다듬기 종료 (손 떼기)
+        function stopPettingNoob() {
+            if (!isPettingNoob) return;
+            document.body.style.overflow = ''; // 화면 스크롤 방지 해제
+            isPettingNoob = false;
+            noobHeadImg.src = noobOpenEyesSrc; // 눈 뜨기
+
+            // 목표 위치를 원점으로 설정 (애니메이션 함수가 머리를 제자리로 되돌림)
+            targetHeadX = 0;
+            targetHeadY = 0;
+            targetArmRotation = 0;
+            targetBodyX = 0;
+            targetBodyY = 0;
+
+            // 등록했던 페이지 전체 이벤트 리스너 제거
+            window.removeEventListener('mousemove', movePettingNoob);
+            window.removeEventListener('touchmove', movePettingNoob);
+            window.removeEventListener('mouseup', stopPettingNoob);
+            window.removeEventListener('touchend', stopPettingNoob);
+        }
+
+        // Noob 머리 영역에 시작 이벤트 리스너 등록
+        noobPetArea.addEventListener('mousedown', startPettingNoob);
+        noobPetArea.addEventListener('touchstart', startPettingNoob, { passive: false });
+
+        // --- Gubby 쓰다듬기 기능 ---
+        const gubbyPetArea = document.getElementById('gubby-pet-area');
+        const gubbyHeadImg = document.getElementById('gubby-head-img');
+        const gubbyLeftEar = document.getElementById('gubby-left-ear');
+        const gubbyRightEar = document.getElementById('gubby-right-ear');
+        const gubbyBody = document.getElementById('gubby-body');
+        const gubbyLegs = document.getElementById('gubby-legs');
+
+        const gubbyOpenEyesSrc = 'gubby/open eyes.png';
+        const gubbyCloseEyesSrc = 'gubby/chang head/close eyes.png';
+
+        let isPettingGubby = false;
+
+        // 부드러운 움직임을 위한 변수들
+        let gubbyTargetHeadX = 0;
+        let gubbyTargetHeadY = 0;
+        let gubbyCurrentHeadX = 0;
+        let gubbyCurrentHeadY = 0;
+        let gubbyTargetEarY = 0; // 귀의 Y축 목표 위치
+        let gubbyCurrentEarY = 0; // 귀의 Y축 현재 위치
+        let gubbyTargetBodyX = 0;
+        let gubbyTargetBodyY = 0;
+        let gubbyCurrentBodyX = 0;
+        let gubbyCurrentBodyY = 0;
+        let gubbyTargetLegsX = 0;
+        let gubbyTargetLegsY = 0;
+        let gubbyCurrentLegsX = 0;
+        let gubbyCurrentLegsY = 0;
+        let gubbyAnimationFrameId;
+
+        // 머리 위치를 부드럽게 업데이트하는 애니메이션 함수
+        function updateGubbyAnimation() {
+            gubbyCurrentHeadX += (gubbyTargetHeadX - gubbyCurrentHeadX) * smoothing;
+            gubbyCurrentHeadY += (gubbyTargetHeadY - gubbyCurrentHeadY) * smoothing;
+            gubbyCurrentEarY += (gubbyTargetEarY - gubbyCurrentEarY) * smoothing; // 귀의 Y 위치 업데이트
+            gubbyCurrentBodyX += (gubbyTargetBodyX - gubbyCurrentBodyX) * smoothing;
+            gubbyCurrentBodyY += (gubbyTargetBodyY - gubbyCurrentBodyY) * smoothing;
+            gubbyCurrentLegsX += (gubbyTargetLegsX - gubbyCurrentLegsX) * smoothing;
+            gubbyCurrentLegsY += (gubbyTargetLegsY - gubbyCurrentLegsY) * smoothing;
+
+            // 숨쉬기 시뮬레이션 (항상 숨쉬도록 변경)
+            const breathCycle = Date.now() / 650; // Noob와 약간 다른 속도
+            const breathAmount = ((Math.sin(breathCycle) + 1) / 2) * 0.02; // 크기 변화를 2%로 감소
+            const breathScale = 1 + breathAmount;
+
+            const headTransformValue = `translate(${gubbyCurrentHeadX}px, ${gubbyCurrentHeadY}px) scale(${breathScale})`;
+            gubbyHeadImg.style.transform = headTransformValue;
+
+            // 귀는 머리의 X축을 따라가지만, Y축은 독립적으로 움직임
+            const earTransformValue = `translate(${gubbyCurrentHeadX}px, ${gubbyCurrentEarY}px) scale(${breathScale})`;
+            gubbyLeftEar.style.transform = earTransformValue;
+            gubbyRightEar.style.transform = earTransformValue;
+
+            const bodyTransformValue = `translate(${gubbyCurrentBodyX}px, ${gubbyCurrentBodyY}px) scale(${breathScale})`;
+            gubbyBody.style.transform = bodyTransformValue;
+            
+            const legsTransformValue = `translate(${gubbyCurrentLegsX}px, ${gubbyCurrentLegsY}px) scale(${breathScale})`;
+            gubbyLegs.style.transform = legsTransformValue;
+
+            // 애니메이션 루프를 계속 실행
+            gubbyAnimationFrameId = requestAnimationFrame(updateGubbyAnimation);
+        }
+
+        // 쓰다듬기 시작 (홀드)
+        function startPettingGubby(e) {
+            stopPettingNoob(); // 다른 캐릭터 쓰다듬기 중지
+            e.preventDefault();
+            document.body.style.overflow = 'hidden';
+            isPettingGubby = true;
+            gubbyHeadImg.src = gubbyCloseEyesSrc;
+
+            startX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+            cancelAnimationFrame(gubbyAnimationFrameId);
+            updateGubbyAnimation();
+
+            window.addEventListener('mousemove', movePettingGubby);
+            window.addEventListener('touchmove', movePettingGubby, { passive: false });
+            window.addEventListener('mouseup', stopPettingGubby);
+            window.addEventListener('touchend', stopPettingGubby);
+        }
+
+        // 쓰다듬는 중 (움직임)
+        const movePettingGubby = (e) => {
+            if (!isPettingGubby) return;
+            e.preventDefault();
+
+            const currentX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+            const currentY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+
+            let deltaX = currentX - startX;
+            let deltaY = currentY - startY;
+
+            deltaX = Math.max(-maxMove, Math.min(maxMove, deltaX));
+            deltaY = Math.max(-maxMove, Math.min(maxMove, deltaY));
+
+            gubbyTargetHeadX = deltaX;
+            gubbyTargetHeadY = deltaY;
+
+            // 귀의 Y축 움직임 계산: 머리의 상하 움직임(deltaY)을 기본으로 하고,
+            // 좌우(X) 움직임에 따라 추가적인 상하 움직임을 더합니다.
+            gubbyTargetEarY = deltaY - (deltaX * 0.5);
+
+            // 몸통 움직임 계산
+            const bodyMoveFactor = 0.5;
+            gubbyTargetBodyX = deltaX * bodyMoveFactor;
+            // 아래로 내려갈 때(deltaY > 0)는 더 많이 움직이도록(0.8배) 설정
+            gubbyTargetBodyY = deltaY > 0 ? deltaY * 0.8 : deltaY * bodyMoveFactor;
+
+            // 다리 움직임 계산 (몸통과 반대 방향으로 살짝 움직임)
+            const legsMoveFactor = 0.2;
+            gubbyTargetLegsX = deltaX * legsMoveFactor;
+            gubbyTargetLegsY = -deltaY * legsMoveFactor;
+        };
+
+        // 쓰다듬기 종료 (손 떼기)
+        function stopPettingGubby() {
+            if (!isPettingGubby) return;
+            document.body.style.overflow = '';
+            isPettingGubby = false;
+            gubbyHeadImg.src = gubbyOpenEyesSrc;
+
+            gubbyTargetHeadX = 0;
+            gubbyTargetHeadY = 0;
+            gubbyTargetEarY = 0; // 귀 목표 위치도 초기화
+            gubbyTargetBodyX = 0;
+            gubbyTargetBodyY = 0;
+            gubbyTargetLegsX = 0;
+            gubbyTargetLegsY = 0;
+
+            window.removeEventListener('mousemove', movePettingGubby);
+            window.removeEventListener('touchmove', movePettingGubby);
+            window.removeEventListener('mouseup', stopPettingGubby);
+            window.removeEventListener('touchend', stopPettingGubby);
+        }
+
+        // Gubby 머리 영역에 시작 이벤트 리스너 등록
+        gubbyPetArea.addEventListener('mousedown', startPettingGubby);
+        gubbyPetArea.addEventListener('touchstart', startPettingGubby, { passive: false });
+    </script>
+
+
+
+</body>
+</html>
